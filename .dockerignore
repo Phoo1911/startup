@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+!.env.example
+.venv*
+venv
+__pycache__
+*.pyc
+.pytest_cache
+cache
+model-cache
+reports
+logs
+chroma_db_fresh_v8
+autorag_workspace
+experiments
