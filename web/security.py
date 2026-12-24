@@ -5,9 +5,11 @@
 """
 
 import hmac
+import logging
 import os
 import threading
 import time
+import traceback
 from collections import OrderedDict, deque
 from contextlib import contextmanager
 from typing import Deque, Optional
@@ -16,6 +18,17 @@ from fastapi import Header, HTTPException, Request
 
 MIN_ADMIN_TOKEN_LENGTH = 24
 MAX_TRACKED_CLIENTS = 10_000
+
+
+logger = logging.getLogger(__name__)
+
+
+def log_failure(what: str, exc: BaseException) -> None:
+    """오류의 종류와 위치만 남긴다. 메시지에는 방문자 질문이나 키가 섞일 수 있다."""
+    frames = " > ".join(
+        f"{os.path.basename(f.filename)}:{f.lineno}" for f in traceback.extract_tb(exc.__traceback__)[-6:]
+    )
+    logger.error("%s: %s at %s", what, type(exc).__name__, frames or "unknown")
 
 
 def is_admin(token: Optional[str]) -> bool:

@@ -181,3 +181,43 @@ def test_health_responds_and_second_request_is_refused_while_busy(client, graph,
 def test_question_length_limited(client, graph):
     assert client.post("/api/chat", json={"question": "가" * 1001}).status_code == 422
     assert graph.calls == 0
+
+
+VISITOR_TEXT = "홍길동 010-0000-0000 지원사업 알려줘"
+
+
+@pytest.mark.parametrize("path", ["/api/chat", "/api/chat/stream"])
+@pytest.mark.parametrize("fails", [False, True])
+def test_visitor_question_is_not_logged(client, graph, capfd, caplog, path, fails):
+    if fails:
+        graph.error = RuntimeError(f"bad request: {VISITOR_TEXT}")
+    client.post(path, json={"question": VISITOR_TEXT})
+    out = capfd.readouterr()
+    logged = out.out + out.err + caplog.text
+    assert "[chat] mode=" in logged
+    assert "홍길동" not in logged and "010-0000" not in logged
+    if fails:
+        assert "RuntimeError at " in logged
+
+
+def test_llm_failure_hides_question_and_error_text(capfd):
+    from agentic_hybrid.main_agentic import SimpleLLM
+    from agentic_hybrid.nodes.generate_node import generate_node
+
+    def fail(**_):
+        raise RuntimeError(f"SECRET {VISITOR_TEXT}")
+
+    llm = SimpleLLM.__new__(SimpleLLM)
+    llm.cfg = SimpleNamespace(LLM_MODEL_NAME="m", LLM_TEMPERATURE=0.0, LLM_MAX_TOKENS=100)
+    llm.backend, llm.last_error, llm.init_error = "openai", None, None
+    llm.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=fail)))
+    llm.model = llm.tokenizer = llm.hf_model_name = None
+
+    docs = [{"title": "공고", "content": "지원 내용", "metadata": {"type": "announcement"}}]
+    state = {"question": VISITOR_TEXT, "user_question": VISITOR_TEXT, "retrieved_docs": docs, "reasoning_trace": []}
+    result = generate_node(state, llm)
+
+    out = capfd.readouterr()
+    assert "[LLM complete error]" in out.out and "RuntimeError" in out.out
+    assert "홍길동" not in out.out + out.err
+    assert "SECRET" not in out.out + out.err + str(result["reasoning_trace"]) + result["answer"]

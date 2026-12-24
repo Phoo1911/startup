@@ -380,11 +380,11 @@ class SimpleLLM:
                     delay = base_delay * (2 ** (attempt - 1))
                     print(
                         f"[LLM retry] backend={self.backend}, model={self.cfg.LLM_MODEL_NAME}, "
-                        f"attempt={attempt}/{max_attempts}, wait={delay:.1f}s, err={self.last_error}"
+                        f"attempt={attempt}/{max_attempts}, wait={delay:.1f}s, err={type(e).__name__}, status={getattr(e, 'status_code', None) or getattr(e, 'code', None)}"
                     )
                     time.sleep(delay)
                     continue
-                print(f"[LLM complete error] backend={self.backend}, model={self.cfg.LLM_MODEL_NAME}, err={self.last_error}")
+                print(f"[LLM complete error] backend={self.backend}, model={self.cfg.LLM_MODEL_NAME}, err={type(e).__name__}, status={getattr(e, 'status_code', None) or getattr(e, 'code', None)}")
                 return ""
 
 

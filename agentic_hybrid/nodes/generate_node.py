@@ -450,11 +450,7 @@ def generate_node(state: Dict[str, Any], llm: Any) -> Dict[str, Any]:
     )
     trace = list(state.get("reasoning_trace", []))
     answer_lang = _detect_answer_language(user_question or question)
-    print(
-        f"[generate] answer_lang={answer_lang} "
-        f"user_question={user_question[:120]!r} "
-        f"question={question[:120]!r}"
-    )
+    print(f"[generate] answer_lang={answer_lang}")
 
     no_info_text = NO_INFO_KO if answer_lang == "ko" else NO_INFO_EN
 
@@ -543,12 +539,11 @@ Instruction:
     if not answer:
         llm_err = ""
         if llm is not None:
-            last_error = getattr(llm, "last_error", None)
-            init_error = getattr(llm, "init_error", None)
-            if last_error:
-                llm_err = f" last_error={last_error}"
-            elif init_error:
-                llm_err = f" init_error={init_error}"
+            # 이 기록은 방문자에게도 보이므로 오류 원문은 넣지 않는다.
+            if getattr(llm, "last_error", None):
+                llm_err = " LLM call failed."
+            elif getattr(llm, "init_error", None):
+                llm_err = " LLM init failed."
 
         head = (
             LLM_DISABLED_KO

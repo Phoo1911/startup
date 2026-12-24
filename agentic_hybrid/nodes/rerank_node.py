@@ -15,7 +15,7 @@ def rerank_node(state: Dict[str, Any], reranker: Any = None, cfg: Any = None) ->
             trace.append(f"rerank: applied cross-encoder ({len(docs)} -> {len(reranked)})")
         except Exception as exc:
             reranked = docs[: cfg.TOP_K_RERANK]
-            trace.append(f"rerank: failed ({exc}), fallback to retrieval order")
+            trace.append(f"rerank: failed ({type(exc).__name__}), fallback to retrieval order")
     else:
         reranked = docs[: cfg.TOP_K_RERANK]
         trace.append("rerank: disabled")

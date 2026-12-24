@@ -10,7 +10,6 @@ from dataclasses import replace
 from datetime import datetime
 import threading
 import json
-import logging
 import pickle
 import re
 
@@ -37,9 +36,8 @@ from agentic_hybrid.tools.deadline_tool import _parse_date, passes_deadline_cons
 from agentic_hybrid.tools.semantic_similarity import cosine_similarity
 from legacy_core.orchestrator import AgenticOrchestrator as LegacyAgenticOrchestrator
 from config.settings import Config
-from web.security import enforce_rate_limit, is_admin, require_admin, work_slot
+from web.security import enforce_rate_limit, is_admin, log_failure, require_admin, work_slot
 
-logger = logging.getLogger(__name__)
 GENERIC_ERROR = "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."
 
 
@@ -1401,7 +1399,7 @@ def _stream_agentic_chat(
             },
         )
     except Exception as e:
-        logger.exception("chat stream failed")
+        log_failure("chat stream failed", e)
         yield _sse_frame("error", {"message": GENERIC_ERROR})
 
 
@@ -1509,8 +1507,8 @@ def _match_profile(req: MatchRequest):
         )
     except HTTPException:
         raise
-    except Exception:
-        logger.exception("request failed")
+    except Exception as exc:
+        log_failure("request failed", exc)
         raise HTTPException(status_code=500, detail=GENERIC_ERROR)
 
 
@@ -1527,7 +1525,6 @@ def _chat(req: ChatRequest):
     try:
         active_profile = req.profile if str(req.chat_mode or "general").strip().lower() == "profile" else None
         print(f"[chat] mode={str(req.chat_mode or 'general').strip().lower()} req_profile={'yes' if req.profile is not None else 'no'} active_profile={'yes' if active_profile is not None else 'no'}")
-        print(f"[chat] question={str(req.question or '').strip()[:160]}")
         selected_doc_types = _effective_doc_types(active_profile.desired_data_types if active_profile is not None else [])
         normalized_history = _normalize_history(req.history)
         question = _build_chat_question(active_profile, req.question, normalized_history)
@@ -1557,8 +1554,8 @@ def _chat(req: ChatRequest):
         }
     except HTTPException:
         raise
-    except Exception:
-        logger.exception("request failed")
+    except Exception as exc:
+        log_failure("request failed", exc)
         raise HTTPException(status_code=500, detail=GENERIC_ERROR)
 
 
@@ -1569,7 +1566,6 @@ def chat_stream(req: ChatRequest):
 
     active_profile = req.profile if str(req.chat_mode or "general").strip().lower() == "profile" else None
     print(f"[chat] mode={str(req.chat_mode or 'general').strip().lower()} req_profile={'yes' if req.profile is not None else 'no'} active_profile={'yes' if active_profile is not None else 'no'}")
-    print(f"[chat] question={str(req.question or '').strip()[:160]}")
     selected_doc_types = _effective_doc_types(active_profile.desired_data_types if active_profile is not None else [])
     normalized_history = _normalize_history(req.history)
 
@@ -1587,8 +1583,8 @@ def chat_stream(req: ChatRequest):
                 )
         except HTTPException as exc:
             yield _sse_frame("error", {"message": exc.detail})
-        except Exception:
-            logger.exception("chat stream failed")
+        except Exception as exc:
+            log_failure("chat stream failed", exc)
             yield _sse_frame("error", {"message": GENERIC_ERROR})
 
     return StreamingResponse(
